@@ -1,0 +1,13 @@
+{
+  "name": "subpilot-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "qa:ui": "node qa/qa-user-flow.mjs",
+    "qa:api": "node qa/qa-api-flow.mjs",
+    "qa:server-ui": "node qa/qa-server-ui.mjs",
+    "check": "node --check app.js && node --check server.mjs && node --check qa/qa-user-flow.mjs && node --check qa/qa-api-flow.mjs && node --check qa/qa-server-ui.mjs"
+  }
+}

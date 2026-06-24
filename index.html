@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SubPilot 固定支出管家</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <section class="login-screen" id="loginScreen">
+      <div class="login-panel">
+        <div class="brand login-brand">
+          <div class="brand-mark">S</div>
+          <div>
+            <strong>SubPilot</strong>
+            <span>固定支出管家</span>
+          </div>
+        </div>
+        <div>
+          <p class="eyebrow">開發版登入</p>
+          <h1>使用 Email 登入</h1>
+          <p class="login-copy">輸入 Email 後會建立本機登入狀態，系統會依帳號隔離訂閱資料。</p>
+        </div>
+        <form id="loginForm" class="login-form">
+          <label class="field">
+            <span>Email</span>
+            <input id="loginEmailInput" type="email" required placeholder="a@example.com" />
+          </label>
+          <label class="field is-hidden" id="loginCodeField">
+            <span>登入驗證碼</span>
+            <input id="loginCodeInput" type="password" autocomplete="one-time-code" placeholder="開發多人模式需要" />
+          </label>
+          <button class="secondary-action is-hidden" id="requestLoginCodeButton" type="button">寄送登入驗證碼</button>
+          <button class="primary-action" type="submit">登入</button>
+          <p class="form-status" id="loginStatus"></p>
+        </form>
+        <details class="dev-login-panel" id="devLoginPanel">
+          <summary>開發測試帳號</summary>
+          <div class="dev-login-actions">
+            <button class="secondary-action" data-dev-login="a@example.com" type="button">用 A 測試帳號</button>
+            <button class="secondary-action" data-dev-login="b@example.com" type="button">用 B 測試帳號</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <div class="app-shell is-hidden" id="appShell">
+      <aside class="sidebar" aria-label="主要導覽">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <div>
+            <strong>SubPilot</strong>
+            <span>固定支出管家</span>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item is-active" data-view="dashboard" type="button">總覽</button>
+          <button class="nav-item" data-view="subscriptions" type="button">訂閱</button>
+          <button class="nav-item" data-view="history" type="button">暫停/歷史</button>
+          <button class="nav-item" data-view="invites" type="button">邀請</button>
+          <button class="nav-item" data-view="friends" type="button">好友</button>
+          <button class="nav-item" data-view="import" type="button">匯入</button>
+          <button class="nav-item" data-view="settings" type="button">設定</button>
+        </nav>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">個人固定支出管家</p>
+            <h1 id="viewTitle">總覽</h1>
+          </div>
+          <div class="topbar-actions">
+            <div class="account-chip" id="accountChip">
+              <strong id="accountName">使用者</strong>
+              <span id="accountEmail">user@example.com</span>
+            </div>
+            <button class="secondary-action" id="logoutButton" type="button">登出</button>
+            <button class="primary-action" id="quickAddButton" type="button">新增訂閱</button>
+          </div>
+        </header>
+
+        <section class="view is-active" id="dashboardView" aria-labelledby="dashboardTitle">
+          <div class="metric-grid">
+            <article class="metric">
+              <span>本月固定支出</span>
+              <strong id="monthlyTotal">$0</strong>
+              <small id="activeCount">0 個啟用中項目</small>
+            </article>
+            <article class="metric">
+              <span>未來 7 天扣款</span>
+              <strong id="weekDue">$0</strong>
+              <small id="weekDueCount">0 筆即將扣款</small>
+            </article>
+            <article class="metric">
+              <span>年度預估</span>
+              <strong id="annualTotal">$0</strong>
+              <small>依週期換算</small>
+            </article>
+            <article class="metric warning">
+              <span>建議檢查</span>
+              <strong id="reviewCount">0</strong>
+              <small>可能閒置或即將續約</small>
+            </article>
+          </div>
+
+          <div class="content-grid">
+            <section class="panel">
+              <div class="panel-header">
+                <h2 id="dashboardTitle">即將扣款</h2>
+                <span id="nextDueSummary">未來 30 天</span>
+              </div>
+              <div class="timeline" id="dueTimeline"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>分類支出</h2>
+                <span>月支出占比</span>
+              </div>
+              <div class="category-list" id="categoryBreakdown"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>通知中心</h2>
+                <div class="panel-actions">
+                  <span id="notificationSummary">訂閱共享狀態</span>
+                  <button class="secondary-action compact-action" id="markAllNotificationsButton" type="button">全部已讀</button>
+                  <button class="secondary-action compact-action" id="clearNotificationsButton" type="button">清除</button>
+                </div>
+              </div>
+              <div class="candidate-list" id="notificationList"></div>
+            </section>
+
+          </div>
+        </section>
+
+        <section class="view" id="subscriptionsView" aria-labelledby="subscriptionsTitle">
+          <div class="section-toolbar">
+            <div>
+              <h2 id="subscriptionsTitle">訂閱清單</h2>
+              <p>管理目前啟用中的個人與團體訂閱。</p>
+            </div>
+            <div class="filter-group" role="group" aria-label="訂閱狀態篩選">
+              <button class="filter is-active" data-filter="all" type="button">全部</button>
+              <button class="filter" data-filter="active" type="button">啟用</button>
+            </div>
+          </div>
+          <div class="subscription-list" id="subscriptionList"></div>
+        </section>
+
+        <section class="view" id="historyView" aria-labelledby="historyTitle">
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="historyTitle">暫停與歷史訂閱</h2>
+                <span>查看已暫停、已退出或曾拒絕的團體訂閱。</span>
+              </div>
+            </div>
+            <div class="subscription-list" id="historyList"></div>
+          </section>
+        </section>
+
+        <section class="view" id="friendsView" aria-labelledby="friendsTitle">
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="friendsTitle">好友與共享</h2>
+                <span>新增或刪除好友，並查看與每位好友的共同訂閱。</span>
+              </div>
+            </div>
+            <div class="friend-toolbar">
+              <input id="friendEmailInput" type="email" placeholder="輸入好友 Email，例如 b@example.com" />
+              <button class="primary-action" id="addFriendButton" type="button">新增好友</button>
+            </div>
+            <div id="friendList" class="candidate-list"></div>
+          </section>
+        </section>
+
+        <section class="view" id="invitesView" aria-labelledby="invitesTitle">
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="invitesTitle">團體訂閱邀請</h2>
+                <span>集中查看待回覆的團體訂閱邀請，並決定是否加入。</span>
+              </div>
+            </div>
+            <div id="subscriptionInviteList" class="candidate-list"></div>
+          </section>
+        </section>
+
+        <section class="view" id="importView" aria-labelledby="importTitle">
+          <div class="import-layout">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 id="importTitle">格式匯入 / 匯出</h2>
+                  <span>使用 CSV 格式批次新增或備份目前可見的訂閱。</span>
+                </div>
+              </div>
+              <textarea id="importText" spellcheck="false" placeholder="名稱,金額,週期,下次扣款日,類別,付款方式,歸屬,共享好友Email,付款者,提醒對象,提醒天數,狀態,備註"></textarea>
+              <p class="format-hint">
+                週期可填：每月、每年、每週、每30天。歸屬可填：個人、共享。共享訂閱請填已成為好友的 Email，多位好友可用分號分隔。
+              </p>
+              <div class="button-row">
+                <button class="primary-action" id="parseImportButton" type="button">預覽匯入</button>
+                <button class="secondary-action" id="loadExampleButton" type="button">載入 CSV 範本</button>
+                <button class="secondary-action" id="exportCsvButton" type="button">匯出目前清單</button>
+                <button class="secondary-action" id="downloadCsvButton" type="button">下載 CSV</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>匯入預覽</h2>
+                <span>確認後才會加入</span>
+              </div>
+              <div id="candidateList" class="candidate-list empty-state">
+                尚未預覽任何 CSV 資料
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="settingsView" aria-labelledby="settingsTitle">
+          <section class="panel settings-panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="settingsTitle">提醒與偏好</h2>
+                <span>填入 Email 並設定提前提醒天數，系統會依訂閱扣款日提醒你。</span>
+              </div>
+            </div>
+            <div class="account-panel" id="accountSummary"></div>
+            <div class="account-panel">
+              <strong>Google / Gmail 連線</strong>
+              <span id="googleConnectionSummary">尚未檢查 Google 設定</span>
+              <div class="button-row">
+                <button class="secondary-action" id="connectGoogleButton" type="button">連線 Google</button>
+              </div>
+            </div>
+            <label class="field">
+              <span>提醒 Email</span>
+              <input id="reminderEmailInput" type="email" placeholder="you@example.com" />
+            </label>
+            <label class="field">
+              <span>主要幣別</span>
+              <select id="currencySelect">
+                <option value="TWD">TWD</option>
+                <option value="USD">USD</option>
+                <option value="JPY">JPY</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>提前幾天提醒</span>
+              <input id="defaultReminderDays" type="number" min="1" max="30" value="3" />
+            </label>
+            <label class="toggle-field">
+              <input id="emailReminderToggle" type="checkbox" checked />
+              <span>啟用 Email 提醒</span>
+            </label>
+            <label class="toggle-field">
+              <input id="notificationToggle" type="checkbox" checked />
+              <span>啟用共享狀態通知</span>
+            </label>
+            <div class="button-row">
+              <button class="primary-action" id="saveReminderSettingsButton" type="button">儲存提醒設定</button>
+              <button class="secondary-action" id="queueReminderEmailsButton" type="button">建立提醒排程</button>
+            </div>
+            <div class="reminder-preview">
+              <div class="panel-header">
+                <h2>即將寄送的提醒</h2>
+                <span id="reminderPreviewSummary">依目前訂閱計算</span>
+              </div>
+              <div id="reminderPreviewList" class="candidate-list"></div>
+            </div>
+            <div class="reminder-preview">
+              <div class="panel-header">
+                <h2>Email 寄送紀錄</h2>
+                <span id="emailOutboxSummary">後端排程信件</span>
+              </div>
+              <div id="emailOutboxList" class="candidate-list"></div>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="subscriptionDialog">
+      <form method="dialog" id="subscriptionForm" class="subscription-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">訂閱紀錄</p>
+            <h2 id="dialogTitle">新增訂閱</h2>
+          </div>
+          <button class="icon-button" id="closeDialogButton" type="button" aria-label="關閉">×</button>
+        </div>
+
+        <input id="subscriptionId" type="hidden" />
+        <div class="wizard-progress" aria-label="新增訂閱步驟">
+          <span class="wizard-dot is-active" data-step-dot="1">1 歸屬</span>
+          <span class="wizard-dot" data-step-dot="2">2 基本資料</span>
+          <span class="wizard-dot" data-step-dot="3">3 分攤</span>
+          <span class="wizard-dot" data-step-dot="4">4 提醒</span>
+        </div>
+
+        <section class="wizard-step is-active" data-step="1">
+          <h3>先填訂閱項目與歸屬</h3>
+          <p class="step-copy">先確認這筆訂閱是什麼，以及它是個人訂閱還是需要其他人同意的團體訂閱。</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>訂閱項目</span>
+              <input id="nameInput" required placeholder="Netflix" />
+            </label>
+            <label class="field">
+              <span>歸屬</span>
+              <select id="ownerTypeInput">
+                <option value="personal">個人訂閱</option>
+                <option value="shared">團體訂閱</option>
+              </select>
+            </label>
+            <label class="field is-hidden" id="groupField">
+              <span>共享分類</span>
+              <select id="groupInput"></select>
+            </label>
+            <label class="field" id="newGroupField">
+              <span>新分類名稱</span>
+              <input id="newGroupNameInput" placeholder="朋友、工作夥伴、讀書會" />
+            </label>
+            <label class="field" id="shareWithField">
+              <span>選擇好友</span>
+              <div id="friendPicker" class="friend-picker"></div>
+              <input id="shareWithInput" type="hidden" />
+            </label>
+          </div>
+        </section>
+
+        <section class="wizard-step" data-step="2">
+          <h3>填寫訂閱基本資料</h3>
+          <p class="step-copy">先記錄名稱、金額與扣款日，之後系統會用這些資料計算提醒與分攤。</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>金額</span>
+              <input id="amountInput" type="number" min="0" step="1" required placeholder="390" />
+            </label>
+            <label class="field">
+              <span>週期</span>
+              <select id="cycleInput">
+                <option value="monthly">每月</option>
+                <option value="yearly">每年</option>
+                <option value="weekly">每週</option>
+                <option value="custom">自訂 30 天</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>下次扣款日</span>
+              <input id="nextBillingInput" type="date" required />
+            </label>
+            <label class="field">
+              <span>類別</span>
+              <select id="categoryInput">
+                <option>影音娛樂</option>
+                <option>軟體工具</option>
+                <option>生活配送</option>
+                <option>健身健康</option>
+                <option>會員服務</option>
+                <option>其他</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>付款方式</span>
+              <input id="paymentInput" placeholder="信用卡、轉帳、PayPal" />
+            </label>
+          </div>
+        </section>
+
+        <section class="wizard-step" data-step="3">
+          <h3>設定付款分攤</h3>
+          <p class="step-copy">團體訂閱可以平分，也可以讓各成員自行填寫負擔金額。金額不足時會提示差額。</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>分攤方式</span>
+              <select id="splitModeInput">
+                <option value="equal">已同意成員平分</option>
+                <option value="custom">自訂每人金額</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>提醒對象</span>
+              <select id="reminderTargetInput">
+                <option value="payer_only">只提醒有負擔金額的成員</option>
+                <option value="all_members">提醒所有成員</option>
+              </select>
+            </label>
+          </div>
+          <div id="contributionList" class="contribution-list"></div>
+          <div id="splitStatus" class="split-status"></div>
+        </section>
+
+        <section class="wizard-step" data-step="4">
+          <h3>設定提醒與備註</h3>
+          <p class="step-copy">最後設定提醒天數與狀態，也可以留下取消方式、免費試用或分帳說明。</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>提醒天數</span>
+              <input id="reminderInput" type="number" min="1" max="30" value="3" />
+            </label>
+            <label class="field">
+              <span>狀態</span>
+              <select id="statusInput">
+                <option value="active">啟用</option>
+                <option value="paused">暫停</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>備註</span>
+            <textarea id="noteInput" placeholder="例如：家庭方案、免費試用、年繳優惠"></textarea>
+          </label>
+        </section>
+
+        <div class="dialog-actions">
+          <button class="danger-action" id="deleteButton" type="button">刪除</button>
+          <div>
+            <button class="secondary-action" id="cancelDialogButton" type="button">取消</button>
+            <button class="secondary-action" id="wizardBackButton" type="button">上一步</button>
+            <button class="primary-action" id="wizardNextButton" type="button">下一步</button>
+            <button class="primary-action is-hidden" id="saveSubscriptionButton" type="submit">儲存</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
